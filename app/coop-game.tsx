@@ -150,7 +150,8 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
    }
    if(now-hudAt>=100){hudAt=now;const a=engine.actors[slot],b=engine.actors[other];
     if(!waiting&&engine.phase==="playing")for(const kind of encounteredSahurs(engine.enemies,a.room,a.player))if(!discovered.current.has(kind)){discovered.current.add(kind);discoverRef.current?.(kind);}
-    setHud({hp:a.player.hp,otherHp:b.player.hp,room:a.room,otherRoom:b.room,cleared:engine.cleared.filter(Boolean).length,phase:engine.phase,dodgeReady:a.dodgeCooldown<=0,revive:Math.max(a.reviveProgress,b.reviveProgress),down:a.player.hp<=0,waiting,weapon:a.weapon,objective:engine.coopObjective,interaction:engine.forPlayer(slot,()=>engine.coopInteraction),energyReady:a.energyCooldown<=0,cape:a.equipment.accessory==="cape",notice:(engine.dungeon?.noticeUntil??0)>engine.time?engine.dungeon!.notice:""});
+    const next:Hud={hp:a.player.hp,otherHp:b.player.hp,room:a.room,otherRoom:b.room,cleared:engine.cleared.filter(Boolean).length,phase:engine.phase,dodgeReady:a.dodgeCooldown<=0,revive:Math.max(a.reviveProgress,b.reviveProgress),down:a.player.hp<=0,waiting,weapon:a.weapon,objective:engine.coopObjective,interaction:engine.forPlayer(slot,()=>engine.coopInteraction),energyReady:a.energyCooldown<=0,cape:a.equipment.accessory==="cape",notice:(engine.dungeon?.noticeUntil??0)>engine.time?engine.dungeon!.notice:""};
+    setHud(previous=>(Object.keys(next) as (keyof Hud)[]).every(key=>Object.is(previous[key],next[key]))?previous:next);
    }
    frame=requestAnimationFrame(tick);
   };

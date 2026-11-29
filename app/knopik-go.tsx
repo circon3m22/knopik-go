@@ -12,7 +12,7 @@ import {setVisualAccessibility} from "./visual-accessibility";
 import { defaultEndlessProgress } from "./endless-progress";
 import type { NeighborhoodEngine } from "./neighborhood-engine";
 /* eslint-disable react-hooks/set-state-in-effect -- Restoring a save and resetting sprite timelines intentionally synchronize state with external snapshots. */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, } from "react";
 import { SAVE_KEY, SAVE_VERSION, createDefaultSave, sanitizeSave, type CoinState, type DogState, type GameSettings, type GameStats, type SaveData, } from "./game-logic";
 import { FATIGUE_DURATION_MS, ULTRA_TAP_MIN_HOLD_MS, appendTapInterval, calculateFatigueRatio, calculateTapLimit, calculateTempoRatio, calculateUltraTapCoins, chooseUltraTapOverheatDeadline, chooseUltraTapTwoSecondReward, chooseFatigueDuration, isUltraTapOverheated, rollingAverageTapInterval, } from "./tempo-engine";
 import { createSoundEngine, type KnopikSoundEngine, type UltraStopResult, } from "./sound-engine";
@@ -21,11 +21,9 @@ import { createCaseRewards, COMMON_CASE_PRICE, BIG_CASE_PRICE, type CaseKind, ty
 import { createRiskOutcome, riskMultiplier, type RiskChance, } from "./risk-engine";
 import { clampDifficulty, difficultyDuration, difficultyLuckMultiplier, difficultyPatienceMultiplier, difficultyRewardMultiplier, difficultyTiredChanceMultiplier, difficultyTiredSnapMultiplier, difficultyUltraFailureChance, difficultyUltraDeadlineMultiplier, difficultyWithBalancePenalty, } from "./difficulty-engine";
 import { type CloudAccount, type CloudSyncState, type PromoCode, } from "./cloud-account";
-import {ArcadeLibrary} from "./arcade-library";
 import {ARCADE_DRINKS,type ArcadeDrink} from "./arcade-catalog";
-import {CasinoGame} from "./casino-game";
 import {createCasinoInventory,createCasinoStats,isCasinoKind,commitCasinoRound,doubleCasinoRound,settleCasinoRound,type CasinoKind,type CasinoLedger} from "./casino-engine";
-import { MiniGamePanel, type MiniGameKind, type MiniGameStats, } from "./mini-game-panel";
+import type { MiniGameKind, MiniGameStats } from "./mini-game-panel";
 import { resolveMiniGameBet } from "./mini-game-engine";
 import { COSMETICS, THEMES, CLOTHING_UNLOCK_LEVELS, spendBalance, cosmeticFatigueMultiplier, cosmeticUpgradePrice, cosmeticEffect, themeMood, type CosmeticId, type ThemeId } from "./cosmetic-engine";
 import { COMBAT_CLOTHING } from "./knopik-combat-equipment";
@@ -52,9 +50,6 @@ import {defaultCombatTraining,grantCombatTrainingKit,advanceCombatTraining,type 
 import { SAHUR_ATLAS_URL, SAHUR_GUN_ATLAS_URL } from "./sahur-sprite";
 import { BuffShelfItem } from "./buff-shelf-item";
 import { BUFF_CATALOG, buffStockLimit, emptyBuffStock, purchaseShelfBuff } from "./buff-shelf-engine";
-import { DrinkGamePanel } from "./drink-game-panel";
-import { LimeGame } from "./lime-game";
-import { BrainrotGame } from "./brainrot-game";
 import { LIME_MAX_SCORE, MEMORY_ROUNDS, BRAINROT_KINDS, createBrainrotInventory, createBrainrotStats, isBrainrotKind, commitDrinkRound, settleDrinkRound, type DrinkGameKind, type DrinkRoundLedger } from "./drink-game-engine";
 import { GameModal } from "./game-modal";
 import {resolveSkillWager,skillWagerPayout} from "./skill-wager-engine";
@@ -66,23 +61,34 @@ import { CaseOpening, type CaseSequence } from "./case-opening";
 import { ProgressRoad } from "./progress-road";
 import { planProgressClaims,progressReward } from "./progress-engine";
 import type { DailyCaseStatus } from "./daily-case";
-import { RunnerGame } from "./runner-game";
 import { RunnerBackdrop } from "./runner-backdrop";
 import { CaseShop } from "./case-shop";
 import type { RunnerResult } from "./runner-engine";
 import { ADMIN_COMMANDS, AdminCheatConsole } from "./admin-cheats";
 import { COLLECTION_CHEATS, BUFF_SAVE_FIELDS, grantCollectionCheat } from "./collection-cheats";
 import { ShopLock } from "./shop-lock";
-import { PitbullGame } from "./pitbull-game";
 import { OfflineDownloadStatus } from "./offline-support";
-import {CoopLobby} from "./coop-lobby";
-import { AdventureGame } from "./adventure-game";
 import { ActiveBalance } from "./active-balance";
 import { burnActiveBalance } from "./adventure-economy";
-import { NeighborhoodGame } from "./neighborhood-game";
 import { defaultNeighborhoodProgress, type NeighborhoodProgress } from "./neighborhood-progress";
 import type { AdventureLootBuff } from "./adventure-loot";
 import { QuickBuffArtwork } from "./quick-buff-artwork";
+
+const ArcadeLibrary=lazy(()=>import("./arcade-library").then(module=>({default:module.ArcadeLibrary})));
+const CasinoGame=lazy(()=>import("./casino-game").then(module=>({default:module.CasinoGame})));
+const MiniGamePanel=lazy(()=>import("./mini-game-panel").then(module=>({default:module.MiniGamePanel})));
+const DrinkGamePanel=lazy(()=>import("./drink-game-panel").then(module=>({default:module.DrinkGamePanel})));
+const LimeGame=lazy(()=>import("./lime-game").then(module=>({default:module.LimeGame})));
+const BrainrotGame=lazy(()=>import("./brainrot-game").then(module=>({default:module.BrainrotGame})));
+const RunnerGame=lazy(()=>import("./runner-game").then(module=>({default:module.RunnerGame})));
+const PitbullGame=lazy(()=>import("./pitbull-game").then(module=>({default:module.PitbullGame})));
+const CoopLobby=lazy(()=>import("./coop-lobby").then(module=>({default:module.CoopLobby})));
+const AdventureGame=lazy(()=>import("./adventure-game").then(module=>({default:module.AdventureGame})));
+const NeighborhoodGame=lazy(()=>import("./neighborhood-game").then(module=>({default:module.NeighborhoodGame})));
+
+function ModeLoading(){
+ return <GameModal className="mobile-mode-loading pixel-game" label="Загрузка игры" hideFrameRate><p role="status" aria-live="polite">Загружаем игру…</p></GameModal>;
+}
 
 type TapParticle = {
     id: number;
@@ -2796,17 +2802,17 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         </GameModal>:null;
     const settingsAccess=useMemo(()=>({active:settingsOpen,open:()=>setSettingsOpen(true)}),[settingsOpen]);
     if(launchStarted&&!hydrated)return <GameLoadingScreen starting/>;
-    if(coopOpen)return <CoopLobby seenSahurs={seenSahurs} onDiscoverSahur={discoverSahur} balance={coins.walletCoins} equipment={{weaponUpgrades:equipmentWeaponUpgrades(weaponUpgrades),skin:activeSkin,hat:hatOwned&&hatEquipped,mohawk:mohawkOwned&&mohawkEquipped,accessory:equippedCosmetic}} account={account} theme={activeTheme} fpsLimit={settings.fpsLimit} worldGraphics={graphicsModes(settings.graphicsQuality).world} onSound={kind=>getSound().adventure(kind)} onClose={()=>setCoopOpen(false)}/>;
+    if(coopOpen)return <Suspense fallback={<ModeLoading/>}><CoopLobby seenSahurs={seenSahurs} onDiscoverSahur={discoverSahur} balance={coins.walletCoins} equipment={{weaponUpgrades:equipmentWeaponUpgrades(weaponUpgrades),skin:activeSkin,hat:hatOwned&&hatEquipped,mohawk:mohawkOwned&&mohawkEquipped,accessory:equippedCosmetic}} account={account} theme={activeTheme} fpsLimit={settings.fpsLimit} worldGraphics={graphicsModes(settings.graphicsQuality).world} onSound={kind=>getSound().adventure(kind)} onClose={()=>setCoopOpen(false)}/></Suspense>;
     if(!launchStarted)return <GameLaunch onPlay={()=>{getSound().unlock();setLaunchStarted(true);}} onCoop={()=>{getSound().unlock();setCoopOpen(true);}}/>;
     if (runnerOpen) return <GameSettingsAccess.Provider value={settingsAccess}><main className="runner-isolated-page">
-      <RunnerGame fromStreet={neighborhoodOpen} balance={coins.walletCoins} best={runnerStats.runnerBest} boostUntil={boostUntil}
+      <Suspense fallback={<ModeLoading/>}><RunnerGame fromStreet={neighborhoodOpen} balance={coins.walletCoins} best={runnerStats.runnerBest} boostUntil={boostUntil}
         options={{skin:activeSkin,accessory:equippedCosmetic,night:(activeTheme==="night"||activeTheme==="observatory"), collar:equippedCosmetic==="charm", collarLevel:cosmeticLevels.charm, immortal:account.isAdmin&&settings.suliman, magnet:account.isAdmin&&runnerCheats.magnet, turbo:account.isAdmin&&runnerCheats.turbo, homeShield:vitaPowerShield}}
         graphics={graphicsModes(settings.graphicsQuality).runner} fpsLimit={settings.fpsLimit} vibration={settings.vibration} getSound={getSound} onCollect={collectRunnerCoins} onFinish={finishRunner} onHomeShieldUsed={consumeActiveShield}
         onClose={() => {
           setRunnerOpen(false);
           window.history.replaceState(null, "", (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/");
           if (!neighborhoodOpen) setAdventureOpen(true);
-        }}/>
+        }}/></Suspense>
     </main>{settingsDialog}</GameSettingsAccess.Provider>;
     const barStock={food:foodCount,zhivchik:drinkCount,pepsi:vitaPowerCount,heal:healCount,pitbull:pitbullCount,cocoa:colaCount,bergamot:teaCount,lime:limeCount,matcha:matchaCount,...brainrotInventory,...casinoInventory};
     const apartmentShelf=<ApartmentBottleShelf>{barDrinks.map(kind=>{
@@ -2925,25 +2931,25 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
       </div>
 
       </RunnerBackdrop>
-      {hydrated && adventureOpen && <AdventureGame seenSahurs={seenSahurs} onDiscoverSahur={discoverSahur} onCoop={()=>{getSound().unlock();setCoopOpen(true);}} key={worldResetEpoch} endlessProgress={endless} onEndlessProgress={setEndless} combatTraining={combatTraining} onTrainingStep={progressCombatTraining} onTrainingKit={giveCombatKit} suspended={apartmentBarOpen||homePanel!==null||miniGame!==null||drinkGame!==null||casinoGame!==null||riskMode} fromStreet={homeFromStreet} fromComputer={fromComputer} vaultBalance={vaultCoins} barDrinks={barDrinks} brewing={!!laboratory.job} onHomePanel={setHomePanel} onLaboratoryChest={collectLabChest} onLaboratoryIngredient={collectDungeonIngredient} claimedIngredients={laboratory.chests} worldGraphics={graphicsModes(settings.graphicsQuality).world} fpsLimit={settings.fpsLimit} equipment={{weaponUpgrades:equipmentWeaponUpgrades(weaponUpgrades),skin:activeSkin,hat:hatOwned&&hatEquipped,mohawk:mohawkOwned&&mohawkEquipped,accessory:equippedCosmetic}} keepsakes={neighborhood} theme={activeTheme} immortal={settings.suliman} completedLevel={storyCompletedLevel} weaponTier={storyWeaponTier} onLevelComplete={level=>setStoryCompletedLevel(current=>Math.max(current,level))} onUnlockWeapon={tier=>setStoryWeaponTier(current=>Math.max(current,tier))} onCollect={collectRunnerCoins} onLootBuff={collectAdventureBuff} onAura={amount=>updateAuraCoins(v=>Math.min(Number.MAX_SAFE_INTEGER,v+amount))} checkpoint={storyCheckpoint} balance={coins.walletCoins} onDeath={burnAdventureWallet} healCount={healCount} shieldCount={vitaPowerCount} shieldActive={vitaPowerShield} surgeCount={drinkCount} onConsumeSurge={consumeAdventureSurge} onConsumeHeal={consumeAdventureHeal} onActivateShield={activateVitaPower} onShieldUsed={consumeActiveShield} onCheckpoint={value => { setStoryCheckpoint(current => Math.max(current, value)); if (value >= 3) setTutorialSeen(true); }} onClose={() => { setAdventureOpen(false); selectNavigation(1); }} onShop={() => { setAdventureOpen(false); selectNavigation(0); }} onComputer={openComputer} onRun={() => { setFromComputer(false);setAdventureOpen(false); setNeighborhoodOpen(true); }} onBar={() => { stopHoldVisual("cancel");setApartmentBarOpen(true); }} onSound={kind => getSound().adventure(kind)} />}
+      {hydrated && adventureOpen && <Suspense fallback={<ModeLoading/>}><AdventureGame seenSahurs={seenSahurs} onDiscoverSahur={discoverSahur} onCoop={()=>{getSound().unlock();setCoopOpen(true);}} key={worldResetEpoch} endlessProgress={endless} onEndlessProgress={setEndless} combatTraining={combatTraining} onTrainingStep={progressCombatTraining} onTrainingKit={giveCombatKit} suspended={apartmentBarOpen||homePanel!==null||miniGame!==null||drinkGame!==null||casinoGame!==null||riskMode} fromStreet={homeFromStreet} fromComputer={fromComputer} vaultBalance={vaultCoins} barDrinks={barDrinks} brewing={!!laboratory.job} onHomePanel={setHomePanel} onLaboratoryChest={collectLabChest} onLaboratoryIngredient={collectDungeonIngredient} claimedIngredients={laboratory.chests} worldGraphics={graphicsModes(settings.graphicsQuality).world} fpsLimit={settings.fpsLimit} equipment={{weaponUpgrades:equipmentWeaponUpgrades(weaponUpgrades),skin:activeSkin,hat:hatOwned&&hatEquipped,mohawk:mohawkOwned&&mohawkEquipped,accessory:equippedCosmetic}} keepsakes={neighborhood} theme={activeTheme} immortal={settings.suliman} completedLevel={storyCompletedLevel} weaponTier={storyWeaponTier} onLevelComplete={level=>setStoryCompletedLevel(current=>Math.max(current,level))} onUnlockWeapon={tier=>setStoryWeaponTier(current=>Math.max(current,tier))} onCollect={collectRunnerCoins} onLootBuff={collectAdventureBuff} onAura={amount=>updateAuraCoins(v=>Math.min(Number.MAX_SAFE_INTEGER,v+amount))} checkpoint={storyCheckpoint} balance={coins.walletCoins} onDeath={burnAdventureWallet} healCount={healCount} shieldCount={vitaPowerCount} shieldActive={vitaPowerShield} surgeCount={drinkCount} onConsumeSurge={consumeAdventureSurge} onConsumeHeal={consumeAdventureHeal} onActivateShield={activateVitaPower} onShieldUsed={consumeActiveShield} onCheckpoint={value => { setStoryCheckpoint(current => Math.max(current, value)); if (value >= 3) setTutorialSeen(true); }} onClose={() => { setAdventureOpen(false); selectNavigation(1); }} onShop={() => { setAdventureOpen(false); selectNavigation(0); }} onComputer={openComputer} onRun={() => { setFromComputer(false);setAdventureOpen(false); setNeighborhoodOpen(true); }} onBar={() => { stopHoldVisual("cancel");setApartmentBarOpen(true); }} onSound={kind => getSound().adventure(kind)} /></Suspense>}
       {apartmentBarOpen && miniGame === null && drinkGame === null && casinoGame === null && !riskMode && <GameModal className={`adventure-bar pixel-game theme-${activeTheme}`} style={{"--bar-row-count":Math.ceil(barDrinks.length/3)} as CSSProperties} label="Бар Кнопика" onDismiss={returnToApartment}><header className="apartment-bar-header"><h2>Бар</h2><ActiveBalance amount={coins.walletCoins}/><button className="bar-close" type="button" aria-label="Закрыть бар и вернуться в комнату" onClick={returnToApartment}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v4h4v4H8V8H4Zm12 0h4v4h-4v4h-4V8h4ZM8 12h4v4H8v4H4v-4h4Zm4 0h4v4h4v4h-4v-4h-4Z" fill="currentColor"/></svg></button>{riskMessage&&<p className="bar-feedback" role="status">{riskMessage}</p>}</header>{apartmentShelf}</GameModal>}
-      {riskMode && <PitbullGame skin={activeSkin} phase={riskPhase} chance={riskChance} bet={riskBetAmount} balance={coins.walletCoins} multiplier={selectedRiskMultiplier} payout={riskPayout} result={riskResult} rotation={riskRotation} spinNonce={riskSpinNonce} duration={RISK_SPIN_MS} canChooseBet={mohawkEquipped} message={riskMessage} onChance={chance => { setRiskChance(chance); getSound().riskTick(); vibrate(8, settingsRef.current.vibration); }} onBet={setRiskBetAmount} onSpin={startRiskSpin} onClose={() => { if (riskPhaseRef.current !== "selecting") return; transitionRisk("normal"); setRiskRotation(0); setRiskResult(null); setRiskMessage(""); }} />}
+      {riskMode && <Suspense fallback={<ModeLoading/>}><PitbullGame skin={activeSkin} phase={riskPhase} chance={riskChance} bet={riskBetAmount} balance={coins.walletCoins} multiplier={selectedRiskMultiplier} payout={riskPayout} result={riskResult} rotation={riskRotation} spinNonce={riskSpinNonce} duration={RISK_SPIN_MS} canChooseBet={mohawkEquipped} message={riskMessage} onChance={chance => { setRiskChance(chance); getSound().riskTick(); vibrate(8, settingsRef.current.vibration); }} onBet={setRiskBetAmount} onSpin={startRiskSpin} onClose={() => { if (riskPhaseRef.current !== "selecting") return; transitionRisk("normal"); setRiskRotation(0); setRiskResult(null); setRiskMessage(""); }} /></Suspense>}
       {homePanel==="armory"&&<ArmoryRoom theme={activeTheme} skin={activeSkin} wallet={coins.walletCoins} weaponTier={storyWeaponTier} upgrades={weaponUpgrades} onUpgrade={buyWeaponUpgrade} onClose={returnToApartment}/>}
       {homePanel==="wardrobe"&&<WardrobeRoom theme={activeTheme} equipment={{weaponUpgrades:equipmentWeaponUpgrades(weaponUpgrades),skin:activeSkin,hat:hatOwned&&hatEquipped,mohawk:mohawkOwned&&mohawkEquipped,accessory:equippedCosmetic}} owned={[...(hatOwned?["hat" as const]:[]),...(mohawkOwned?["mohawk" as const]:[]),...ownedCosmetics]} onApply={applyWardrobe} onClose={returnToApartment}/>}
       {homePanel==="vault"&&<VaultRoom theme={activeTheme} balance={vaultCoins} wallet={coins.walletCoins} canDeposit={canSave} onDeposit={saveAllToVault} onClose={returnToApartment}/>}
       {homePanel==="aura"&&<AuraExchangeRoom theme={activeTheme} wallet={coins.walletCoins} aura={auraCoins} onExchange={exchangeAura} onClose={returnToApartment}/>}
       {homePanel==="laboratory"&&<LaboratoryRoom theme={activeTheme} progress={laboratory} initialRecipe={labSelection} stock={barStock} onStart={startBrew} onCare={careBrew} onClaim={claimBrew} onClose={returnToApartment}/>}
-      {hydrated && neighborhoodOpen && <NeighborhoodGame key={worldResetEpoch} worldGraphics={graphicsModes(settings.graphicsQuality).world} fpsLimit={settings.fpsLimit} onGather={gatherMaterial} canHarvest={canGatherMaterial} resumeEngine={streetEngine} equipment={{weaponUpgrades:equipmentWeaponUpgrades(weaponUpgrades),skin:activeSkin,hat:hatOwned&&hatEquipped,mohawk:mohawkOwned&&mohawkEquipped,accessory:equippedCosmetic}} balance={coins.walletCoins} onDodgeSound={()=>getSound().adventure("dodge")} theme={activeTheme} progress={neighborhood} suspended={runnerOpen} onProgress={setNeighborhood} onHome={() => { setStreetEngine(undefined); setNeighborhoodOpen(false); setHomeFromStreet(true);setAdventureOpen(true); }} onRun={engine => { engine.pause();setStreetEngine(engine);getSound().unlock();window.history.pushState(null,"",(process.env.NEXT_PUBLIC_BASE_PATH??"")+"/run/");setRunnerOpen(true); }} onSound={() => getSound().adventure("door")} />}
+      {hydrated && neighborhoodOpen && <Suspense fallback={<ModeLoading/>}><NeighborhoodGame key={worldResetEpoch} worldGraphics={graphicsModes(settings.graphicsQuality).world} fpsLimit={settings.fpsLimit} onGather={gatherMaterial} canHarvest={canGatherMaterial} resumeEngine={streetEngine} equipment={{weaponUpgrades:equipmentWeaponUpgrades(weaponUpgrades),skin:activeSkin,hat:hatOwned&&hatEquipped,mohawk:mohawkOwned&&mohawkEquipped,accessory:equippedCosmetic}} balance={coins.walletCoins} onDodgeSound={()=>getSound().adventure("dodge")} theme={activeTheme} progress={neighborhood} suspended={runnerOpen} onProgress={setNeighborhood} onHome={() => { setStreetEngine(undefined); setNeighborhoodOpen(false); setHomeFromStreet(true);setAdventureOpen(true); }} onRun={engine => { engine.pause();setStreetEngine(engine);getSound().unlock();window.history.pushState(null,"",(process.env.NEXT_PUBLIC_BASE_PATH??"")+"/run/");setRunnerOpen(true); }} onSound={() => getSound().adventure("door")} /></Suspense>}
 
 
       {progressOpen && <ProgressRoad level={levelState} claimed={claimedLevelRewards} onClaim={claimLevelReward} onClaimAll={claimAllLevelRewards} onGetDailyCase={onGetDailyCase} onClaimDailyCase={claimDailyReward} onClose={() => setProgressOpen(false)}/>}
-      {arcadeOpen&&homePanel===null&&casinoGame===null&&drinkGame===null&&miniGame===null&&!riskMode&&<ArcadeLibrary theme={activeTheme} onNavigate={clickNavigation} shieldActive={vitaPowerShield} stock={barStock} laboratory={laboratory} balance={coins.walletCoins} resting={isDogResting||dogState!=="calm"} busy={holding||tutorialOpen} records={{pitbull:riskStats.wins,cocoa:miniGameStats.slotWins,bergamot:miniGameStats.mineWins,lime:drinkGameStats.limeBest,matcha:drinkGameStats.matchaBest,...Object.fromEntries(BRAINROT_KINDS.map(k=>[k,brainrotStats[k].best])),...Object.fromEntries(Object.entries(casinoStats).map(([k,s])=>[k,s.best]))}} onPlay={kind=>{getSound().unlock();if(isCasinoKind(kind))openCasinoGame(kind);else if(kind==="pitbull")activatePitbull();else if(kind==="cocoa")openMiniGame("slots");else if(kind==="bergamot")openMiniGame("mines");else openDrinkGame(kind);}} onBuy={buyShelfBuff} onBrew={id=>{setLabSelection(id);setHomePanel("laboratory");}} onUseBuff={id=>{if(id==="zhivchik")activateDrink();else activateVitaPower();}} onClose={()=>setArcadeOpen(false)}/>}
-      {casinoGame&&<CasinoGame key={`${casinoGame}-${casinoSession}`} kind={casinoGame} skin={activeSkin} balance={coins.walletCoins} canChooseBet={mohawkEquipped} stats={casinoStats[casinoGame]} onCommit={commitCasino} onDouble={doubleCasino} onResolve={resolveCasino} onClose={closeCasino} onReplay={casinoInventory[casinoGame]>0&&coins.walletCoins>0?()=>{if(casinoLedgerRef.current?.phase!=="settled")return;casinoLedgerRef.current={kind:casinoGame,phase:"ready",bet:0,doubled:false};setCasinoSession(n=>n+1);}:undefined} onSound={cue=>getSound().casinoCue(casinoGame, cue)}/>}
-      {drinkGame === "lime" && <LimeGame onReplay={limeCount>0?replayDrinkGame:undefined} key={`lime-${drinkSession}`} balance={coins.walletCoins} canChooseBet={mohawkEquipped} best={drinkGameStats.limeBest} onStart={startDrinkGame} onResolve={resolveDrinkGame} onClose={closeDrinkGame} onTick={() => getSound().riskTick()}/>}
-      {drinkGame === "matcha" && <DrinkGamePanel onReplay={matchaCount>0?replayDrinkGame:undefined} key={`matcha-${drinkSession}`} kind="matcha" balance={coins.walletCoins} canChooseBet={mohawkEquipped} best={drinkGameStats.matchaBest} onStart={startDrinkGame} onResolve={resolveDrinkGame} onClose={closeDrinkGame} onTick={pad => pad === undefined ? getSound().riskTick() : getSound().memoryNote(pad)}/>}
-      {drinkGame && isBrainrotKind(drinkGame) && <BrainrotGame onReplay={brainrotInventory[drinkGame]>0?replayDrinkGame:undefined} key={`${drinkGame}-${drinkSession}`} kind={drinkGame} balance={coins.walletCoins} canChooseBet={mohawkEquipped} best={brainrotStats[drinkGame].best} onStart={startDrinkGame} onResolve={resolveDrinkGame} onClose={closeDrinkGame} onSound={(kind, sound, lane) => getSound().brainrotCue(kind, sound, lane)}/>}
+      {arcadeOpen&&homePanel===null&&casinoGame===null&&drinkGame===null&&miniGame===null&&!riskMode&&<Suspense fallback={<ModeLoading/>}><ArcadeLibrary theme={activeTheme} onNavigate={clickNavigation} shieldActive={vitaPowerShield} stock={barStock} laboratory={laboratory} balance={coins.walletCoins} resting={isDogResting||dogState!=="calm"} busy={holding||tutorialOpen} records={{pitbull:riskStats.wins,cocoa:miniGameStats.slotWins,bergamot:miniGameStats.mineWins,lime:drinkGameStats.limeBest,matcha:drinkGameStats.matchaBest,...Object.fromEntries(BRAINROT_KINDS.map(k=>[k,brainrotStats[k].best])),...Object.fromEntries(Object.entries(casinoStats).map(([k,s])=>[k,s.best]))}} onPlay={kind=>{getSound().unlock();if(isCasinoKind(kind))openCasinoGame(kind);else if(kind==="pitbull")activatePitbull();else if(kind==="cocoa")openMiniGame("slots");else if(kind==="bergamot")openMiniGame("mines");else openDrinkGame(kind);}} onBuy={buyShelfBuff} onBrew={id=>{setLabSelection(id);setHomePanel("laboratory");}} onUseBuff={id=>{if(id==="zhivchik")activateDrink();else activateVitaPower();}} onClose={()=>setArcadeOpen(false)}/></Suspense>}
+      {casinoGame&&<Suspense fallback={<ModeLoading/>}><CasinoGame key={`${casinoGame}-${casinoSession}`} kind={casinoGame} skin={activeSkin} balance={coins.walletCoins} canChooseBet={mohawkEquipped} stats={casinoStats[casinoGame]} onCommit={commitCasino} onDouble={doubleCasino} onResolve={resolveCasino} onClose={closeCasino} onReplay={casinoInventory[casinoGame]>0&&coins.walletCoins>0?()=>{if(casinoLedgerRef.current?.phase!=="settled")return;casinoLedgerRef.current={kind:casinoGame,phase:"ready",bet:0,doubled:false};setCasinoSession(n=>n+1);}:undefined} onSound={cue=>getSound().casinoCue(casinoGame, cue)}/></Suspense>}
+      {drinkGame === "lime" && <Suspense fallback={<ModeLoading/>}><LimeGame onReplay={limeCount>0?replayDrinkGame:undefined} key={`lime-${drinkSession}`} balance={coins.walletCoins} canChooseBet={mohawkEquipped} best={drinkGameStats.limeBest} onStart={startDrinkGame} onResolve={resolveDrinkGame} onClose={closeDrinkGame} onTick={() => getSound().riskTick()}/></Suspense>}
+      {drinkGame === "matcha" && <Suspense fallback={<ModeLoading/>}><DrinkGamePanel onReplay={matchaCount>0?replayDrinkGame:undefined} key={`matcha-${drinkSession}`} kind="matcha" balance={coins.walletCoins} canChooseBet={mohawkEquipped} best={drinkGameStats.matchaBest} onStart={startDrinkGame} onResolve={resolveDrinkGame} onClose={closeDrinkGame} onTick={pad => pad === undefined ? getSound().riskTick() : getSound().memoryNote(pad)}/></Suspense>}
+      {drinkGame && isBrainrotKind(drinkGame) && <Suspense fallback={<ModeLoading/>}><BrainrotGame onReplay={brainrotInventory[drinkGame]>0?replayDrinkGame:undefined} key={`${drinkGame}-${drinkSession}`} kind={drinkGame} balance={coins.walletCoins} canChooseBet={mohawkEquipped} best={brainrotStats[drinkGame].best} onStart={startDrinkGame} onResolve={resolveDrinkGame} onClose={closeDrinkGame} onSound={(kind, sound, lane) => getSound().brainrotCue(kind, sound, lane)}/></Suspense>}
 
-      {miniGame && (<MiniGamePanel onReplay={(miniGame==="slots"?colaCount:teaCount)>0&&!isDogResting&&dogState==="calm"&&coins.walletCoins>0?replayMiniGame:undefined} key={`${miniGame}-${miniGameSession}`} kind={miniGame} balance={coins.walletCoins} difficulty={difficultyWithBalancePenalty(difficulty, coins.walletCoins)} canChooseBet={mohawkEquipped} stats={miniGameStats} onCommitBet={commitMiniGameBet} onResolve={resolveMiniGame} onClose={() => {miniLedgerRef.current=null;setMiniGame(null);}} onTick={() => {
+      {miniGame && (<Suspense fallback={<ModeLoading/>}><MiniGamePanel onReplay={(miniGame==="slots"?colaCount:teaCount)>0&&!isDogResting&&dogState==="calm"&&coins.walletCoins>0?replayMiniGame:undefined} key={`${miniGame}-${miniGameSession}`} kind={miniGame} balance={coins.walletCoins} difficulty={difficultyWithBalancePenalty(difficulty, coins.walletCoins)} canChooseBet={mohawkEquipped} stats={miniGameStats} onCommitBet={commitMiniGameBet} onResolve={resolveMiniGame} onClose={() => {miniLedgerRef.current=null;setMiniGame(null);}} onTick={() => {
                 getSound().riskTick();
                 vibrate(5, settingsRef.current.vibration);
             }} onCocoaSound={(kind, index) => {
@@ -2951,7 +2957,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
                 if (kind === "stop") vibrate(16, settingsRef.current.vibration);
                 if (kind === "win") vibrate([20, 35, 40], settingsRef.current.vibration);
                 if (kind === "loss") vibrate(24, settingsRef.current.vibration);
-            }}/>)}
+            }}/></Suspense>)}
 
       {saveFlight&&<VaultDepositRain key={saveFlight.id} amount={saveFlight.amount}/>}
 

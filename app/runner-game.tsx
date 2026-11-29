@@ -1,5 +1,6 @@
 "use client";
 import {useDesktopMode} from "./desktop-experience";
+import {startVisibleClock} from "./use-visible-clock";
 import {DamagePulse,useDamagePulse} from "./damage-pulse";
 import {RunnerInterpolation} from "./runner-interpolation";
 import {ignoreGameKey} from './game-input-guard';
@@ -77,7 +78,7 @@ export function RunnerGame(props: Props) {
   useEffect(() => {
     const update=()=>{const seconds=Math.max(0,Math.ceil(((boostUntil??0)-Date.now())/1000));hideBuff(drinkIconRef.current,seconds<=0);updateHud(drinkTimerRef.current,`${seconds}с`);};
     update();if(!boostUntil)return;
-    const timer=setInterval(update,1000);return()=>clearInterval(timer);
+    return startVisibleClock(update,1000);
   },[boostUntil]);
   useEffect(() => {
     if (!resumeCountdown || phase !== "paused") return;
@@ -160,7 +161,9 @@ export function RunnerGame(props: Props) {
       accumulator += Math.min(.1, (now - previous) / 1000);
       previous = now;
       let advanced = false;
-      while (accumulator >= 1 / 60) { interpolation.capture(engine);engine.update(1 / 60); accumulator -= 1 / 60; advanced = true; }
+      const interpolate=propsRef.current.fpsLimit===120;
+      if(!interpolate)interpolation.reset();
+      while (accumulator >= 1 / 60) { if(interpolate)interpolation.capture(engine);engine.update(1 / 60); accumulator -= 1 / 60; advanced = true; }
       // Draw each completed physics frame. A millisecond gate drifted to 48fps
       // on 144Hz screens and could skip the final frame when a phase changed.
       if ((advanced||propsRef.current.fpsLimit===120) && (budget.due(now,propsRef.current.fpsLimit??60) || !["intro", "running", "caught"].includes(engine.phase))) {
