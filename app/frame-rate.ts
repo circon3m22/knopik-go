@@ -59,4 +59,4 @@ function syncSampler(){
 }
 function visibility() { tracker.reset();lastSample=null;syncSampler(); }
 function start() { document.addEventListener("visibilitychange", visibility);syncSampler(); }
-function stop() { if (frame !== null) cancelAnimationFrame(frame); frame = null; document.removeEventListener("visibilitychange", visibility); tracker.reset(); }
+function stop() { if (frame !== null) cancelAnimationFrame(frame); frame = null; document.removeEventListener("visibilitychange", visibility); tracker.reset(); lastSample=null; }

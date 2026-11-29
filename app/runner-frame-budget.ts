@@ -27,7 +27,11 @@ export class RunnerFrameBudget {
     const ratio = Number.isFinite(native) && native > 0 ? Math.min(4, native) : 1;
     return Math.min(ratio, mode === "extreme" ? 4 : mode === "cinematic" ? 3.5 : mode === "ultra" ? 3 : mode === "sharp" ? 2.5 : mode === "fast" ? .65 : this.density);
   }
-  due(now: number,cap:FpsLimit=60) { this.targetInterval=1000/cap;return this.limiter.due(now,cap); }
+  due(now: number,cap:FpsLimit=60) {
+    const interval=1000/cap;
+    if(this.targetInterval!==interval){this.targetInterval=interval;this.reset();}
+    return this.limiter.due(now,cap);
+  }
   painted(now: number, milliseconds: number) {
     if (Number.isFinite(this.lastPaint)) {
       this.interval += (Math.min(100, Math.max(0, now - this.lastPaint)) - this.interval) * .08;
@@ -45,7 +49,7 @@ export class RunnerFrameBudget {
     }
   }
   reset() {
-    this.limiter.reset();this.lastPaint = -Infinity; this.interval = 1000 / 60;
+    this.limiter.reset();this.lastPaint = -Infinity; this.interval = this.targetInterval;
     this.cost = this.busy = this.spare = this.samples = this.settled = 0;
   }
 }

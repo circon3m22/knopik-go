@@ -145,7 +145,7 @@ export function RunnerGame(props: Props) {
       hideBuff(speedIconRef.current,!engine.speedEffect);
       if (speedIconRef.current && speedIconRef.current.dataset.effect !== (engine.speedEffect ?? "")) { speedIconRef.current.dataset.effect = engine.speedEffect ?? ""; speedIconRef.current.title = engine.speedEffect === "slow" ? "Замедление" : "Ускорение"; }
       updateHud(speedPowerRef.current, `${engine.speedEffect==="slow"?"↓ 0.68×":"↑ 1.4×"} · ${Math.ceil(engine.speedSeconds)}с`);
-      if(speedIconRef.current)speedIconRef.current.setAttribute("aria-label",`${engine.speedEffect==="slow"?"Замедление":"Ускорение"}, осталось ${Math.ceil(engine.speedSeconds)} секунд`);
+      if(speedIconRef.current){const label=`${engine.speedEffect==="slow"?"Замедление":"Ускорение"}, осталось ${Math.ceil(engine.speedSeconds)} секунд`;if(speedIconRef.current.getAttribute("aria-label")!==label)speedIconRef.current.setAttribute("aria-label",label);}
       const upcoming=runnerUpcomingDistrict(engine.distance,engine.seed);
       updateHud(upcomingRef.current,upcoming.meters<=65?`Через ${upcoming.meters} м · ${RUNNER_ZONES[upcoming.district]}`:"");
       updateHud(distanceRef.current, `${runnerNumber.format(Math.floor(engine.distance))} м`);
@@ -236,7 +236,7 @@ export function RunnerGame(props: Props) {
       if (frame === null) paintEngine(engine);
     });
     observer.observe(sceneElement);
-    const visibility = () => { if (document.hidden) { setResumeCountdown(0); engine.pause(); } };
+    const visibility = () => { if (document.hidden) { gestureRef.current=null;setResumeCountdown(0); engine.pause(); } };
     const pageHide = () => { gestureRef.current=null;setResumeCountdown(0); engine.pause(); };
     const navigateAway=()=>{if(!window.location.pathname.replace(/\/$/,"").endsWith("/run"))engine.close();};
     const key = (event: KeyboardEvent) => {
@@ -287,7 +287,7 @@ export function RunnerGame(props: Props) {
   // React event bubbling, modal focus and all state callbacks stay intact.
   return createPortal(<div className="pixel-game runner-host"><GameModal className={`runner-game runner-${phase} runner-quality-${props.graphics??"auto"}`} label="Knopik GO — бесконечная погоня" onDismiss={dismiss}>
     <DamagePulse surfaceRef={damageRef} concealed={phase==="paused"||phase==="ready"||preferences.active}/>
-    <div className="runner-viewport" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={() => { gestureRef.current = null; }} onContextMenu={event => event.preventDefault()}>
+    <div className="runner-viewport" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={event => { if(gestureRef.current?.id===event.pointerId)gestureRef.current = null; }} onContextMenu={event => event.preventDefault()}>
       <RunnerScene key={artRevision} sceneRef={svgRef} prefix={prefix} />
       <canvas key={`${artRevision}-gpu`} ref={gpuRef} className="runner-scene pixel-art" aria-hidden="true" style={{ display:"none" }} />
       <canvas key={`${artRevision}-canvas`} ref={canvasRef} className="runner-scene pixel-art" aria-hidden="true" style={{ display:"none" }} />

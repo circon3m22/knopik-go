@@ -411,6 +411,8 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     const ultraTwoSecondRewardRef = useRef(400);
     const ultraDoomedRef = useRef(false);
     const holdIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const holdPointerRef = useRef<number|null>(null);
+    const holdKeyRef = useRef<string|null>(null);
     const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const recoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const angryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -938,6 +940,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
             holdIntervalRef.current = null;
         }
         holdingRef.current = false;
+        holdPointerRef.current=null;holdKeyRef.current=null;
         ultraActiveRef.current = false;
         setHolding(false);
         setUltraActive(false);
@@ -1478,7 +1481,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         updateCoins,
     ]);
     const handlePointerDown = useCallback((event: PointerEvent<HTMLButtonElement>) => {
-        if (event.button !== 0)
+        if (event.button !== 0 || holdPointerRef.current!==null || holdKeyRef.current!==null || holdingRef.current)
             return;
         event.preventDefault();
         if (riskPhaseRef.current === "selecting") {
@@ -1488,11 +1491,15 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         if (riskPhaseRef.current !== "normal")
             return;
         const rect = event.currentTarget.getBoundingClientRect();
-        event.currentTarget.setPointerCapture(event.pointerId);
+        if(rect.width<=0||rect.height<=0)return;
+        try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* Window release fallback handles interrupted capture. */}
         startHold(((event.clientX - rect.left) / rect.width) * 100, ((event.clientY - rect.top) / rect.height) * 100);
+        if(holdingRef.current)holdPointerRef.current=event.pointerId;
     }, [startHold, startRiskSpin]);
     const handlePointerUp = useCallback((event: PointerEvent<HTMLButtonElement>) => {
+        if(holdPointerRef.current!==event.pointerId)return;
         event.preventDefault();
+        holdPointerRef.current=null;
         if (event.currentTarget.hasPointerCapture(event.pointerId)) {
             event.currentTarget.releasePointerCapture(event.pointerId);
         }
@@ -1500,7 +1507,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     }, [finishHold]);
     const handleKeyDown = useCallback((event: KeyboardEvent<HTMLButtonElement>) => {
         if ((event.key !== "Enter" && event.key !== " ") ||
-            event.repeat) {
+            event.repeat || holdingRef.current || holdPointerRef.current!==null || holdKeyRef.current!==null) {
             return;
         }
         event.preventDefault();
@@ -1511,13 +1518,30 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         if (riskPhaseRef.current !== "normal")
             return;
         startHold(50, 50);
+        if(holdingRef.current)holdKeyRef.current=event.key;
     }, [startHold, startRiskSpin]);
     const handleKeyUp = useCallback((event: KeyboardEvent<HTMLButtonElement>) => {
-        if (event.key !== "Enter" && event.key !== " ")
-            return;
+        if (holdKeyRef.current!==event.key)return;
         event.preventDefault();
+        holdKeyRef.current=null;
         finishHold(false);
     }, [finishHold]);
+    useEffect(()=>{
+        const cancel=()=>{if(holdingRef.current)finishHold(true);};
+        const visibility=()=>{if(document.hidden)cancel();};
+        const released=(event:globalThis.PointerEvent)=>{
+            if(event.pointerId!==holdPointerRef.current)return;
+            // A release on the game button is handled by React. If the
+            // capture was lost and the finger ends elsewhere, cancel safely.
+            if(event.type==="pointercancel"||!(event.target instanceof Element)||!event.target.closest(".dog-button"))cancel();
+        };
+        const lastTouch=(event:TouchEvent)=>{if(holdPointerRef.current!==null&&event.touches.length===0)cancel();};
+        window.addEventListener("blur",cancel);window.addEventListener("pagehide",cancel);
+        document.addEventListener("visibilitychange",visibility);
+        window.addEventListener("pointerup",released,true);window.addEventListener("pointercancel",released,true);
+        window.addEventListener("touchcancel",lastTouch,true);
+        return()=>{window.removeEventListener("blur",cancel);window.removeEventListener("pagehide",cancel);document.removeEventListener("visibilitychange",visibility);window.removeEventListener("pointerup",released,true);window.removeEventListener("pointercancel",released,true);window.removeEventListener("touchcancel",lastTouch,true);};
+    },[finishHold]);
     const saveAllToVault = useCallback(() => {
         const activeCoins = coinsRef.current.walletCoins;
         if (dogStateRef.current !== "calm" ||
@@ -2846,7 +2870,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
           {isDogResting && (<PixelRestRing ratio={fatigueCountdownRatio}/>)}
           <button className={`dog-button ${tapVariant} ${vitaPowerShield ? "has-vita-shield" : ""} ${isDogTired ? "has-fatigue-ring" : ""}`} type="button" data-testid="knopik" aria-label={dogDisabled
             ? "Кнопик отдыхает"
-            : riskPhase === "selecting" ? "Запустить колесо Питбуля" : "Тапнуть или удерживать Кнопика для ультра-тапа"} disabled={dogDisabled} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} onPointerCancel={() => finishHold(true)} onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} onContextMenu={(event) => event.preventDefault()}>
+            : riskPhase === "selecting" ? "Запустить колесо Питбуля" : "Тапнуть или удерживать Кнопика для ультра-тапа"} disabled={dogDisabled} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} onPointerCancel={event => {if(holdPointerRef.current===event.pointerId)finishHold(true);}} onLostPointerCapture={event=>{if(holdPointerRef.current===event.pointerId)finishHold(true);}} onBlur={()=>{if(holdKeyRef.current!==null)finishHold(true);}} onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} onContextMenu={(event) => event.preventDefault()}>
             <span className="portrait-surface" aria-hidden="true"/>
             {vitaPowerShield && <span className="vita-shield-ring" aria-hidden="true"><TapPixelShield/></span>}
             {shieldBreakVisible && <span className="vita-shield-break" aria-hidden="true">{<PixelBurst kind="tap" count={48}/>}</span>}

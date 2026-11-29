@@ -1,4 +1,5 @@
 "use client";
+import {startVisibleFrameLoop} from "./visible-frame-loop";
 import {DamagePulse,useDamagePulse} from "./damage-pulse";
 import type {SahurKind} from "./sahur-journal";
 import {refreshControlBackdrops} from "./game-control-backdrop";
@@ -132,7 +133,7 @@ export function AdventureGame(props: Props) {
     const resize = () => { const rect = svg.getBoundingClientRect(); renderer.resize(rect.width, rect.height); renderer.paint(engine, true); refreshControlBackdrops(svg); };
     const changeMotion = () => { renderer = new AdventureRenderer(svg, motion.matches||graphicsQuality==="low",desktop); resize(); };
     const observer = new ResizeObserver(resize); observer.observe(svg); motion.addEventListener("change", changeMotion); resize();
-    let previous = 0, frame = 0;
+    let previous = 0;
     let lastPaintRevision=-1,lastPaintPhase=engine.phase,lastEquipment=engine.equipment;
     const paintLimiter=new FramePaintLimiter();
     const frameRateOwner=Symbol('adventure');
@@ -149,10 +150,10 @@ export function AdventureGame(props: Props) {
           runnerFramePainted(now,performance.now()-before);
         }
       }
-      previous = now; frame = requestAnimationFrame(tick);
+      previous = now;
     };
-    frame = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(frame); observer.disconnect(); motion.removeEventListener("change", changeMotion); runnerFrameRateActive(false,frameRateOwner); };
+    const stopFrames=startVisibleFrameLoop(tick,()=>{previous=0;paintLimiter.reset();});
+    return () => { stopFrames(); observer.disconnect(); motion.removeEventListener("change", changeMotion); runnerFrameRateActive(false,frameRateOwner); };
   }, [view.area, view.level, view.endlessSeed,view.arcadeSegment, props.theme,graphicsQuality,desktop,pcUltra]);
   useEffect(() => { if (view.phase !== "playing") clearInput(); }, [view.phase]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
